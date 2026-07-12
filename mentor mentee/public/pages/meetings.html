@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Meetings - Mentor-Mentee System</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+
+  <nav class="navbar-custom">
+    <div class="container-custom">
+      <div class="d-flex justify-content-between align-items-center w-100">
+        <a href="#" class="navbar-brand-custom">Meetings</a>
+        <div class="d-flex gap-3 align-items-center">
+          <span id="userName" class="text-secondary"></span>
+          <a href="#" onclick="goToDashboard()" class="nav-link-custom">Dashboard</a>
+          <a href="/pages/messages.html" class="nav-link-custom">Messages</a>
+          <button onclick="logout()" class="btn btn-sm btn-danger">Logout</button>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container-custom" style="padding-top: 40px; padding-bottom: 40px;">
+    <div class="dashboard-header">
+      <div class="d-flex justify-content-between align-items-center">
+        <div>
+          <h1>Meetings</h1>
+          <p>Schedule and manage your meetings</p>
+        </div>
+        <button class="btn-primary-custom" onclick="showScheduleModal()">
+          Schedule New Meeting
+        </button>
+      </div>
+    </div>
+    <div class="card-custom">
+      <div class="d-flex gap-3 mb-4">
+        <button class="btn btn-sm btn-primary-custom" onclick="filterMeetings('all')">All</button>
+        <button class="btn btn-sm btn-secondary" onclick="filterMeetings('scheduled')">Scheduled</button>
+        <button class="btn btn-sm btn-secondary" onclick="filterMeetings('completed')">Completed</button>
+        <button class="btn btn-sm btn-secondary" onclick="filterMeetings('cancelled')">Cancelled</button>
+      </div>
+
+      <div id="meetingsContainer">
+        <div class="spinner"></div>
+      </div>
+    </div>
+  </div>
+  <div id="scheduleModal" class="modal-overlay hidden" onclick="closeScheduleModal(event)">
+    <div class="modal-content" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <h2>Schedule New Meeting</h2>
+      </div>
+      <form id="scheduleForm">
+        <div class="form-group" id="menteeSelectGroup">
+          <label class="form-label" for="menteeSelect">Select Mentees</label>
+          <select class="form-select-custom" id="menteeSelect" multiple size="6" required>
+          </select>
+          <small class="text-secondary">Hold Ctrl (Windows) or Cmd (Mac) to select multiple mentees.</small>
+        </div>
+        <div class="form-group" id="mentorSelectGroup" class="hidden">
+          <label class="form-label" for="mentorSelect">Select Mentor</label>
+          <input type="text" class="form-control-custom" id="mentorSelect" readonly>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="meetingTitle">Meeting Title</label>
+          <input type="text" class="form-control-custom" id="meetingTitle" required>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="meetingTopic">Topic</label>
+          <input type="text" class="form-control-custom" id="meetingTopic" required>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="meetingDate">Date & Time</label>
+          <input type="datetime-local" class="form-control-custom" id="meetingDate" required>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="meetingDuration">Duration (minutes)</label>
+          <input type="number" class="form-control-custom" id="meetingDuration" value="60" min="15" step="15">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="meetingLocation">Location</label>
+          <input type="text" class="form-control-custom" id="meetingLocation" value="Online">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="meetingNotes">Notes (Optional)</label>
+          <textarea class="form-control-custom" id="meetingNotes" rows="3"></textarea>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeScheduleModal()">Cancel</button>
+          <button type="submit" class="btn-primary-custom">Schedule Meeting</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="detailsModal" class="modal-overlay hidden" onclick="closeDetailsModal(event)">
+    <div class="modal-content" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <h2>Meeting Details</h2>
+      </div>
+      <div id="meetingDetails"></div>
+      <div class="modal-footer" id="detailsModalFooter">
+        <button class="btn btn-secondary" onclick="closeDetailsModal()">Close</button>
+      </div>
+    </div>
+  </div>
+  <div id="feedbackModal" class="modal-overlay hidden" onclick="closeFeedbackModal(event)">
+    <div class="modal-content" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <h2>Add Meeting Feedback</h2>
+      </div>
+      <form id="feedbackForm">
+        <input type="hidden" id="feedbackMeetingId">
+        <div class="form-group">
+          <label class="form-label" for="feedbackText">Feedback</label>
+          <textarea class="form-control-custom" id="feedbackText" rows="5" required></textarea>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeFeedbackModal()">Cancel</button>
+          <button type="submit" class="btn-primary-custom">Submit & Complete</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/js/auth.js"></script>
+  <script>
+
+    if (!protectPage()) {
+      throw new Error('Access denied');
+    }
+
+    const user = getCurrentUser();
+    document.getElementById('userName').textContent = user.name;
+
+    let allMeetings = [];
+    let currentFilter = 'all';
+
+    function goToDashboard() {
+      window.location.href = getDashboardUrl(user.role);
+    }
+
+    async function loadMeetings() {
+      try {
+        const data = await apiRequest('/api/meetings');
+        allMeetings = data.data;
+        displayMeetings(allMeetings);
+      } catch (error) {
+        console.error('Error loading meetings:', error);
+        document.getElementById('meetingsContainer').innerHTML = 
+          '<p class="text-secondary">Failed to load meetings</p>';
+      }
+    }
+
+    function displayMeetings(meetings) {
+      const container = document.getElementById('meetingsContainer');
+      
+      if (meetings.length === 0) {
+        container.innerHTML = '<p class="text-secondary">No meetings found</p>';
+        return;
+      }
+
+      meetings.sort((a, b) => new Date(a.scheduledDate) - new Date(b.scheduledDate));
+
+      container.innerHTML = meetings.map(meeting => {
+        const isPast = new Date(meeting.scheduledDate) < new Date();
+        const canAddFeedback = user.role === 'mentor' && meeting.status === 'scheduled' && isPast;
+        const menteesDisplay = Array.isArray(meeting.mentee) ? meeting.mentee.map(m => m.name).join(', ') : (meeting.mentee && meeting.mentee.name) || '';
+
+        return `
+          <div class="card-custom mb-3">
+            <div class="d-flex justify-content-between align-items-start">
+              <div class="flex-grow-1">
+                <h4 class="mb-2">${meeting.title}</h4>
+                <p class="text-secondary mb-2">${meeting.topic}</p>
+                <p class="mb-2">
+                  <strong>With:</strong> ${user.role === 'mentor' ? menteesDisplay : meeting.mentor.name}<br>
+                  <strong>Date:</strong> ${formatDateTime(meeting.scheduledDate)}<br>
+                  <strong>Duration:</strong> ${meeting.duration} minutes<br>
+                  <strong>Location:</strong> ${meeting.location}<br>
+                  <strong>Status:</strong> 
+                  <span class="badge-custom ${
+                    meeting.status === 'completed' ? 'badge-success' : 
+                    meeting.status === 'scheduled' ? 'badge-primary' : 'badge-danger'
+                  }">
+                    ${meeting.status}
+                  </span>
+                </p>
+                ${meeting.notes ? `<p class="text-secondary mb-0"><strong>Notes:</strong> ${meeting.notes}</p>` : ''}
+              </div>
+              <div class="d-flex flex-column gap-2">
+                <button class="btn btn-sm btn-primary-custom" onclick="viewMeetingDetails('${meeting._id}')">
+                  View Details
+                </button>
+                ${canAddFeedback ? `
+                  <button class="btn btn-sm btn-success" onclick="showFeedbackModal('${meeting._id}')">
+                    Add Feedback
+                  </button>
+                ` : ''}
+                ${meeting.status === 'scheduled' ? `
+                  <button class="btn btn-sm btn-danger" onclick="cancelMeeting('${meeting._id}')">
+                    Cancel
+                  </button>
+                ` : ''}
+              </div>
+            </div>
+            ${meeting.feedback ? `
+              <div class="mt-3 p-3" style="background-color: var(--light-color); border-radius: 8px;">
+                <strong>Feedback:</strong>
+                <p class="mb-0 mt-1">${meeting.feedback}</p>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function filterMeetings(status) {
+      currentFilter = status;
+      
+      document.querySelectorAll('.card-custom .btn').forEach(btn => {
+        btn.classList.remove('btn-primary-custom');
+        btn.classList.add('btn-secondary');
+      });
+      event.target.classList.remove('btn-secondary');
+      event.target.classList.add('btn-primary-custom');
+      let filtered = allMeetings;
+      if (status !== 'all') {
+        filtered = allMeetings.filter(m => m.status === status);
+      }
+      
+      displayMeetings(filtered);
+    }
+
+    async function showScheduleModal() {
+      document.getElementById('scheduleModal').classList.remove('hidden');
+
+      if (user.role === 'mentor') {
+        try {
+          const data = await apiRequest('/api/mentors/my-mentees');
+          const select = document.getElementById('menteeSelect');
+          select.innerHTML = data.data.map(mentee =>
+            `<option value="${mentee.user._id}">${mentee.user.name} — ${mentee.studentId || ''}</option>`
+          ).join('');
+          document.getElementById('menteeSelectGroup').classList.remove('hidden');
+          document.getElementById('mentorSelectGroup').classList.add('hidden');
+        } catch (error) {
+          showAlert('Failed to load mentees', 'danger');
+        }
+      } else if (user.role === 'mentee') {
+        try {
+          const data = await apiRequest('/api/mentees/my-profile');
+          if (data.data.mentor) {
+            document.getElementById('mentorSelect').value = data.data.mentor.name;
+            document.getElementById('mentorSelect').dataset.mentorId = data.data.mentor._id;
+            document.getElementById('menteeSelectGroup').classList.add('hidden');
+            document.getElementById('mentorSelectGroup').classList.remove('hidden');
+          } else {
+            showAlert('No mentor assigned yet', 'warning');
+            closeScheduleModal();
+          }
+        } catch (error) {
+          showAlert('Failed to load mentor info', 'danger');
+        }
+      }
+    } 
+    function closeScheduleModal(event) {
+      if (!event || event.target.classList.contains('modal-overlay')) {
+        document.getElementById('scheduleModal').classList.add('hidden');
+        document.getElementById('scheduleForm').reset();
+      }
+    }
+
+    document.getElementById('scheduleForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      
+      const meetingData = {
+        title: document.getElementById('meetingTitle').value,
+        topic: document.getElementById('meetingTopic').value,
+        scheduledDate: document.getElementById('meetingDate').value,
+        duration: parseInt(document.getElementById('meetingDuration').value),
+        location: document.getElementById('meetingLocation').value,
+        notes: document.getElementById('meetingNotes').value
+      };
+
+      if (user.role === 'mentor') {
+        const selected = Array.from(document.getElementById('menteeSelect').selectedOptions).map(o => o.value);
+        meetingData.mentee = selected;
+      } else if (user.role === 'mentee') {
+        meetingData.mentee = [user.id];
+        meetingData.mentor = document.getElementById('mentorSelect').dataset.mentorId;
+      }
+
+      try {
+        await apiRequest('/api/meetings', {
+          method: 'POST',
+          body: JSON.stringify(meetingData)
+        });
+
+        showAlert('Meeting scheduled successfully', 'success');
+        closeScheduleModal();
+        loadMeetings();
+      } catch (error) {
+        showAlert('Failed to schedule meeting', 'danger');
+      }
+    });
+
+    async function viewMeetingDetails(meetingId) {
+      try {
+        const data = await apiRequest(`/api/meetings/${meetingId}`);
+        const meeting = data.data;
+        
+        const detailsHtml = `
+          <div class="mb-3">
+            <h4>${meeting.title}</h4>
+            <p class="text-secondary">${meeting.topic}</p>
+          </div>
+          <div class="mb-3">
+            <strong>Mentor:</strong> ${meeting.mentor.name} (${meeting.mentor.email})<br>
+            <strong>Mentee:</strong> ${Array.isArray(meeting.mentee) ? meeting.mentee.map(m => `${m.name} (${m.email})`).join('<br>') : (meeting.mentee ? `${meeting.mentee.name} (${meeting.mentee.email})` : 'N/A')}<br>
+            <strong>Date & Time:</strong> ${formatDateTime(meeting.scheduledDate)}<br>
+            <strong>Duration:</strong> ${meeting.duration} minutes<br>
+            <strong>Location:</strong> ${meeting.location}<br>
+            <strong>Status:</strong> 
+            <span class="badge-custom ${
+              meeting.status === 'completed' ? 'badge-success' : 
+              meeting.status === 'scheduled' ? 'badge-primary' : 'badge-danger'
+            }">
+              ${meeting.status}
+            </span>
+          </div>
+          ${meeting.notes ? `
+            <div class="mb-3">
+              <strong>Notes:</strong>
+              <p>${meeting.notes}</p>
+            </div>
+          ` : ''}
+          ${meeting.feedback ? `
+            <div class="mb-3">
+              <strong>Feedback:</strong>
+              <p>${meeting.feedback}</p>
+            </div>
+          ` : ''}
+        `;
+        
+        document.getElementById('meetingDetails').innerHTML = detailsHtml;
+        document.getElementById('detailsModal').classList.remove('hidden');
+      } catch (error) {
+        showAlert('Failed to load meeting details', 'danger');
+      }
+    }
+
+    function closeDetailsModal(event) {
+      if (!event || event.target.classList.contains('modal-overlay')) {
+        document.getElementById('detailsModal').classList.add('hidden');
+      }
+    }
+
+    function showFeedbackModal(meetingId) {
+      document.getElementById('feedbackMeetingId').value = meetingId;
+      document.getElementById('feedbackModal').classList.remove('hidden');
+    }
+
+    function closeFeedbackModal(event) {
+      if (!event || event.target.classList.contains('modal-overlay')) {
+        document.getElementById('feedbackModal').classList.add('hidden');
+        document.getElementById('feedbackForm').reset();
+      }
+    }
+
+    document.getElementById('feedbackForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      
+      const meetingId = document.getElementById('feedbackMeetingId').value;
+      const feedback = document.getElementById('feedbackText').value;
+
+      try {
+        await apiRequest(`/api/meetings/${meetingId}`, {
+          method: 'PUT',
+          body: JSON.stringify({ 
+            status: 'completed',
+            feedback 
+          })
+        });
+
+        showAlert('Feedback added and meeting marked as completed', 'success');
+        closeFeedbackModal();
+        loadMeetings();
+      } catch (error) {
+        showAlert('Failed to add feedback', 'danger');
+      }
+    });
+
+    async function cancelMeeting(meetingId) {
+      if (!confirm('Are you sure you want to cancel this meeting?')) return;
+
+      try {
+        await apiRequest(`/api/meetings/${meetingId}`, {
+          method: 'PUT',
+          body: JSON.stringify({ status: 'cancelled' })
+        });
+
+        showAlert('Meeting cancelled', 'success');
+        loadMeetings();
+      } catch (error) {
+        showAlert('Failed to cancel meeting', 'danger');
+      }
+    }
+    loadMeetings();
+  </script>
+</body>
+</html>

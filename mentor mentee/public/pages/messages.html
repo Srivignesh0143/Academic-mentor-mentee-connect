@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Messages - Mentor-Mentee System</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+
+  <nav class="navbar-custom">
+    <div class="container-custom">
+      <div class="d-flex justify-content-between align-items-center w-100">
+        <a href="#" class="navbar-brand-custom">Messages</a>
+        <div class="d-flex gap-3 align-items-center">
+          <span id="userName" class="text-secondary"></span>
+          <a href="#" onclick="goToDashboard()" class="nav-link-custom">Dashboard</a>
+          <a href="/pages/meetings.html" class="nav-link-custom">Meetings</a>
+          <button onclick="logout()" class="btn btn-sm btn-danger">Logout</button>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+
+  <div class="container-custom" style="padding-top: 40px; padding-bottom: 40px;">
+    <div class="message-container">
+      <div class="conversations-list">
+        <div style="padding: 20px; border-bottom: 1px solid var(--border-color);">
+          <h3 class="mb-0">Conversations</h3>
+        </div>
+        <div id="conversationsList">
+          <div class="spinner" style="margin: 20px auto;"></div>
+        </div>
+      </div>
+
+      <!-- Chat Window -->
+      <div class="chat-window">
+        <div class="chat-header" id="chatHeader">
+          <p class="text-secondary mb-0">Select a conversation to start messaging</p>
+        </div>
+        <div class="chat-messages" id="chatMessages">
+          <div class="text-center text-secondary" style="padding-top: 100px;">
+            <h4>No conversation selected</h4>
+            <p>Choose a conversation from the list to view messages</p>
+          </div>
+        </div>
+        <div class="chat-input hidden" id="chatInput">
+          <input 
+            type="text" 
+            class="form-control-custom flex-grow-1" 
+            id="messageInput" 
+            placeholder="Type your message..."
+            onkeypress="handleKeyPress(event)"
+          >
+          <button class="btn-primary-custom" onclick="sendMessage()">Send</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/auth.js"></script>
+  <script>
+    // Protect page
+    if (!protectPage()) {
+      throw new Error('Access denied');
+    }
+
+    const user = getCurrentUser();
+    document.getElementById('userName').textContent = user.name;
+
+    let currentConversation = null;
+    let conversations = [];
+    let messageRefreshInterval = null;
+
+    function goToDashboard() {
+      window.location.href = getDashboardUrl(user.role);
+    }
+
+    // Load conversations
+    async function loadConversations() {
+      try {
+        const data = await apiRequest('/api/messages');
+        conversations = data.data;
+        displayConversations();
+
+        // Handle deep link (?user=<id>) even if no prior conversation exists
+        const urlParams = new URLSearchParams(window.location.search);
+        const userId = urlParams.get('user');
+        if (userId) {
+          // Try existing conversation first
+          const existing = conversations.find(c => c.partner._id === userId);
+          if (existing) {
+            selectConversation(existing.partner);
+          } else {
+            // Bootstrap a partner object based on current role
+            await selectConversationById(userId);
+          }
+        }
+      } catch (error) {
+        console.error('Error loading conversations:', error);
+        document.getElementById('conversationsList').innerHTML = 
+          '<p class="text-secondary p-3">Failed to load conversations</p>';
+      }
+    }
+
+    // Resolve partner info and select conversation by userId when no thread exists yet
+    async function selectConversationById(userId) {
+      try {
+        let partner = null;
+        if (user.role === 'mentee') {
+          // mentee deep-linking to mentor: we can fetch mentor details by id
+          const mentorRes = await apiRequest(`/api/mentors/${userId}`);
+          partner = mentorRes.data;
+        } else if (user.role === 'mentor') {
+          // mentor deep-linking to a mentee: find from my mentees list by user._id
+          const menteesRes = await apiRequest('/api/mentors/my-mentees');
+          const match = menteesRes.data.find(m => m.user && m.user._id === userId);
+          if (match) partner = match.user;
+        }
+
+        // Fallback minimal partner if not resolvable (name unknown)
+        if (!partner) {
+          partner = { _id: userId, name: 'Conversation', email: '' , role: '' };
+        }
+
+        // Show chat with the resolved/placeholder partner so user can send first message
+        document.getElementById('chatHeader').innerHTML = `
+          <h4 class="mb-0">${partner.name || 'Conversation'}</h4>
+          <p class="text-secondary mb-0">${partner.email || ''}</p>
+        `;
+        currentConversation = partner;
+        document.getElementById('chatInput').classList.remove('hidden');
+        // Initial messages will be empty; no need to load until first send
+        document.getElementById('chatMessages').innerHTML = `
+          <div class="text-center text-secondary" style="padding-top: 100px;">
+            <h4>No messages yet</h4>
+            <p>Start the conversation by sending a message</p>
+          </div>
+        `;
+      } catch (err) {
+        console.error('Failed to resolve user for new conversation', err);
+        showAlert('Unable to start conversation. Try again from the dashboard.', 'danger');
+      }
+    }
+
+    function displayConversations() {
+      const container = document.getElementById('conversationsList');
+      
+      if (conversations.length === 0) {
+        container.innerHTML = '<p class="text-secondary p-3">No conversations yet</p>';
+        return;
+      }
+
+      container.innerHTML = conversations.map(conv => `
+        <div class="conversation-item ${currentConversation && currentConversation._id === conv.partner._id ? 'active' : ''}" 
+             onclick='selectConversation(${JSON.stringify(conv.partner)})'>
+          <div class="d-flex justify-content-between align-items-start">
+            <div>
+              <h5 class="mb-1">${conv.partner.name}</h5>
+              <p class="text-secondary mb-0" style="font-size: 12px;">
+                ${conv.partner.role.charAt(0).toUpperCase() + conv.partner.role.slice(1)}
+              </p>
+              <p class="text-secondary mb-0" style="font-size: 13px; margin-top: 4px;">
+                ${conv.lastMessage.content.substring(0, 30)}${conv.lastMessage.content.length > 30 ? '...' : ''}
+              </p>
+            </div>
+            ${conv.unreadCount > 0 ? `
+              <span class="badge-custom badge-primary">${conv.unreadCount}</span>
+            ` : ''}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function selectConversation(partner) {
+      currentConversation = partner;
+      
+      // Update UI
+      document.querySelectorAll('.conversation-item').forEach(item => {
+        item.classList.remove('active');
+      });
+      event?.currentTarget?.classList.add('active');
+
+      // Update chat header
+      document.getElementById('chatHeader').innerHTML = `
+        <h4 class="mb-0">${partner.name}</h4>
+        <p class="text-secondary mb-0">${partner.role.charAt(0).toUpperCase() + partner.role.slice(1)} • ${partner.email}</p>
+      `;
+
+      // Show chat input
+      document.getElementById('chatInput').classList.remove('hidden');
+
+      // Load messages
+      await loadMessages(partner._id);
+
+      // Start auto-refresh
+      if (messageRefreshInterval) {
+        clearInterval(messageRefreshInterval);
+      }
+      messageRefreshInterval = setInterval(() => loadMessages(partner._id, true), 3000);
+    }
+
+    async function loadMessages(userId, silent = false) {
+      try {
+        const data = await apiRequest(`/api/messages/${userId}`);
+        displayMessages(data.data);
+        
+        if (!silent) {
+          // Reload conversations to update unread count
+          loadConversations();
+        }
+      } catch (error) {
+        console.error('Error loading messages:', error);
+        if (!silent) {
+          showAlert('Failed to load messages', 'danger');
+        }
+      }
+    }
+
+    function displayMessages(messages) {
+      const container = document.getElementById('chatMessages');
+      
+      if (messages.length === 0) {
+        container.innerHTML = `
+          <div class="text-center text-secondary" style="padding-top: 100px;">
+            <h4>No messages yet</h4>
+            <p>Start the conversation by sending a message</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = messages.map(msg => {
+        const isSent = msg.sender._id === user.id;
+        return `
+          <div style="display: flex; justify-content: ${isSent ? 'flex-end' : 'flex-start'};">
+            <div class="message-bubble ${isSent ? 'message-sent' : 'message-received'}">
+              ${!isSent ? `<strong style="font-size: 12px;">${msg.sender.name}</strong><br>` : ''}
+              ${msg.content}
+              <div style="font-size: 11px; margin-top: 4px; opacity: 0.7;">
+                ${formatDateTime(msg.createdAt)}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+      container.scrollTop = container.scrollHeight;
+    }
+
+    async function sendMessage() {
+      const input = document.getElementById('messageInput');
+      const content = input.value.trim();
+
+      if (!content || !currentConversation) return;
+
+      try {
+        await apiRequest('/api/messages', {
+          method: 'POST',
+          body: JSON.stringify({
+            receiver: currentConversation._id,
+            content
+          })
+        });
+
+        input.value = '';
+        await loadMessages(currentConversation._id);
+      } catch (error) {
+        showAlert('Failed to send message', 'danger');
+      }
+    }
+
+    function handleKeyPress(event) {
+      if (event.key === 'Enter') {
+        sendMessage();
+      }
+    }
+
+    // Cleanup on page unload
+    window.addEventListener('beforeunload', () => {
+      if (messageRefreshInterval) {
+        clearInterval(messageRefreshInterval);
+      }
+    });
+
+    // Load conversations on page load
+    loadConversations();
+  </script>
+</body>
+</html>

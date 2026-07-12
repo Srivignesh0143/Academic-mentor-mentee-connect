@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mentee Dashboard - Mentor-Mentee System</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+ 
+  <nav class="navbar-custom">
+    <div class="container-custom">
+      <div class="d-flex justify-content-between align-items-center w-100">
+        <a href="#" class="navbar-brand-custom">Mentee Portal</a>
+        <div class="d-flex gap-3 align-items-center">
+          <span id="userName" class="text-secondary"></span>
+          <a href="/pages/messages.html" class="nav-link-custom">Messages</a>
+          <a href="/pages/meetings.html" class="nav-link-custom">Meetings</a>
+          <button onclick="logout()" class="btn btn-sm btn-danger">Logout</button>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+
+  <div class="container-custom" style="padding-top: 40px; padding-bottom: 40px;">
+
+    <div class="dashboard-header">
+      <h1>Welcome, <span id="menteeName"></span></h1>
+      <p>Track your progress and connect with your mentor</p>
+    </div>
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-icon primary">📊</div>
+        <div class="stat-value" id="gpaValue">0.00</div>
+        <div class="stat-label">Current GPA</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon success">✅</div>
+        <div class="stat-value" id="attendanceValue">0%</div>
+        <div class="stat-label">Attendance</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon warning">🎯</div>
+        <div class="stat-value" id="goalsCount">0</div>
+        <div class="stat-label">Active Goals</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon info">📅</div>
+        <div class="stat-value" id="meetingsCount">0</div>
+        <div class="stat-label">Upcoming Meetings</div>
+      </div>
+    </div>
+    <div class="card-custom" id="profileCard">
+      <h2 class="mb-3">My Profile</h2>
+      <div id="profileContent">
+        <div class="d-flex gap-3 align-items-start">
+          <div style="flex:1;">
+            <p><strong>Student ID:</strong> <span id="profileStudentId">-</span></p>
+            <p><strong>Major:</strong> <span id="profileMajor">-</span></p>
+            <p><strong>Academic Year:</strong> <span id="profileAcademicYear">-</span></p>
+            <p><strong>GPA:</strong> <span id="profileGpa">0.00</span></p>
+            <p><strong>Attendance:</strong> <span id="profileAttendance">0%</span></p>
+          </div>
+          <div style="min-width:260px;">
+            <div style="margin-bottom:12px;">
+              <label class="form-label">Upload Marksheet (PDF/Image)</label>
+              <input type="file" id="marksheetFile" accept="image/*,.pdf" />
+              <div style="margin-top:8px;">
+                <input type="number" id="marksheetGpa" step="0.01" min="0" max="4" placeholder="Enter GPA (optional)" />
+                <button class="btn-primary-custom" id="uploadMarksheetBtn">Upload Marksheet</button>
+              </div>
+              <div id="marksheetPreview" style="margin-top:8px;"></div>
+            </div>
+
+            <div>
+              <label class="form-label">Upload Attendance Sheet (Image/PDF)</label>
+              <input type="file" id="attendanceFile" accept="image/*,.pdf" />
+              <div style="margin-top:8px;">
+                <input type="number" id="attendancePercent" step="0.1" min="0" max="100" placeholder="Enter Attendance % (optional)" />
+                <button class="btn-primary-custom" id="uploadAttendanceBtn">Upload Attendance</button>
+              </div>
+              <div id="attendancePreview" style="margin-top:8px;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card-custom" id="mentorCard">
+      <h2 class="mb-4">My Mentor</h2>
+      <div id="mentorInfo">
+        <div class="spinner"></div>
+      </div>
+    </div>
+    <div class="card-custom">
+      <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="mb-0">My Goals</h2>
+        <button class="btn-primary-custom" onclick="showAddGoalModal()">
+          Add New Goal
+        </button>
+      </div>
+      <div id="goalsContainer">
+        <div class="spinner"></div>
+      </div>
+    </div>
+    <div class="card-custom">
+      <h2 class="mb-4">Recent Meetings</h2>
+      <div id="recentMeetings">
+        <div class="spinner"></div>
+      </div>
+    </div>
+  </div>
+  <div id="goalModal" class="modal-overlay hidden" onclick="closeGoalModal(event)">
+    <div class="modal-content" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <h2>Add New Goal</h2>
+      </div>
+      <form id="goalForm">
+        <div class="form-group">
+          <label class="form-label" for="goalTitle">Goal Title</label>
+          <input type="text" class="form-control-custom" id="goalTitle" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="goalDescription">Description</label>
+          <textarea class="form-control-custom" id="goalDescription" rows="3"></textarea>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeGoalModal()">Cancel</button>
+          <button type="submit" class="btn-primary-custom">Add Goal</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/js/auth.js"></script>
+  <script>
+    if (!protectPage() || !checkRoleAccess(['mentee'])) {
+      throw new Error('Access denied');
+    }
+
+    const user = getCurrentUser();
+    document.getElementById('userName').textContent = user.name;
+    document.getElementById('menteeName').textContent = user.name;
+
+    let currentMenteeProfile = null;
+    async function loadDashboard() {
+      try {
+
+        const profileData = await apiRequest('/api/mentees/my-profile');
+        currentMenteeProfile = profileData.data;
+
+        document.getElementById('gpaValue').textContent = currentMenteeProfile.gpa.toFixed(2);
+        document.getElementById('attendanceValue').textContent = currentMenteeProfile.attendance + '%';
+        document.getElementById('goalsCount').textContent = 
+          currentMenteeProfile.goals?.filter(g => g.status !== 'completed').length || 0;
+
+        displayMentorInfo(currentMenteeProfile.mentor);
+        displayProfile(currentMenteeProfile);
+
+        displayGoals(currentMenteeProfile.goals || []);
+        const meetingsData = await apiRequest('/api/meetings');
+        const upcoming = meetingsData.data.filter(m => 
+          new Date(m.scheduledDate) > new Date() && m.status === 'scheduled'
+        );
+        document.getElementById('meetingsCount').textContent = upcoming.length;
+        displayRecentMeetings(meetingsData.data.slice(0, 5));
+
+      } catch (error) {
+        console.error('Error loading dashboard:', error);
+        showAlert('Failed to load dashboard data', 'danger');
+      }
+    }
+
+    function displayProfile(profile) {
+      document.getElementById('profileStudentId').textContent = profile.studentId || 'N/A';
+      document.getElementById('profileMajor').textContent = profile.major || 'N/A';
+      document.getElementById('profileAcademicYear').textContent = profile.academicYear || 'N/A';
+      const gpaNum = typeof profile.gpa === 'number' ? profile.gpa : parseFloat(profile.gpa) || 0;
+      const attendanceNum = typeof profile.attendance === 'number' ? profile.attendance : parseFloat(profile.attendance) || 0;
+
+      document.getElementById('profileGpa').textContent = gpaNum.toFixed(2);
+      document.getElementById('profileAttendance').textContent = `${attendanceNum}%`;
+
+      const gpaCard = document.getElementById('gpaValue');
+      if (gpaCard) gpaCard.textContent = gpaNum.toFixed(2);
+      const attendanceCard = document.getElementById('attendanceValue');
+      if (attendanceCard) attendanceCard.textContent = `${attendanceNum}%`;
+      const goalsCard = document.getElementById('goalsCount');
+      if (goalsCard) goalsCard.textContent = (profile.goals?.filter(g => g.status !== 'completed').length) || 0;
+
+      const marksheetPreview = document.getElementById('marksheetPreview');
+      marksheetPreview.innerHTML = '';
+      if (profile.marksheetImage) {
+        const link = document.createElement('a');
+        link.href = profile.marksheetImage;
+        link.target = '_blank';
+        link.textContent = 'View uploaded marksheet';
+        marksheetPreview.appendChild(link);
+        if (profile.marksheetReviewed) {
+          const badge = document.createElement('span');
+          badge.className = 'badge-custom badge-success ms-2';
+          badge.textContent = 'Reviewed by Mentor';
+          marksheetPreview.appendChild(badge);
+        } else {
+          const badge = document.createElement('span');
+          badge.className = 'badge-custom badge-warning ms-2';
+          badge.textContent = 'Pending review';
+          marksheetPreview.appendChild(badge);
+        }
+        if (user && (user.role === 'admin' || user.id === profile.user._id)) {
+          const delBtn = document.createElement('button');
+          delBtn.className = 'btn btn-sm btn-danger ms-2';
+          delBtn.textContent = 'Delete';
+          delBtn.onclick = async () => {
+            if (!confirm('Delete uploaded marksheet? This cannot be undone.')) return;
+            try {
+              await apiRequest(`/api/mentees/${profile._id}/delete-marksheet`, { method: 'DELETE' });
+              showAlert('Marksheet deleted', 'success');
+              const updated = await apiRequest('/api/mentees/my-profile');
+              currentMenteeProfile = updated.data;
+              displayProfile(currentMenteeProfile);
+            } catch (err) {
+              showAlert('Failed to delete marksheet', 'danger');
+            }
+          };
+          marksheetPreview.appendChild(delBtn);
+        }
+      }
+
+      const attendancePreview = document.getElementById('attendancePreview');
+      attendancePreview.innerHTML = '';
+      if (profile.attendanceImage) {
+        const link = document.createElement('a');
+        link.href = profile.attendanceImage;
+        link.target = '_blank';
+        link.textContent = 'View uploaded attendance sheet';
+        attendancePreview.appendChild(link);
+        if (profile.attendanceReviewed) {
+          const badge = document.createElement('span');
+          badge.className = 'badge-custom badge-success ms-2';
+          badge.textContent = 'Reviewed by Mentor';
+          attendancePreview.appendChild(badge);
+        } else {
+          const badge = document.createElement('span');
+          badge.className = 'badge-custom badge-warning ms-2';
+          badge.textContent = 'Pending review';
+          attendancePreview.appendChild(badge);
+        }
+        if (user && (user.role === 'admin' || user.id === profile.user._id)) {
+          const delBtn = document.createElement('button');
+          delBtn.className = 'btn btn-sm btn-danger ms-2';
+          delBtn.textContent = 'Delete';
+          delBtn.onclick = async () => {
+            if (!confirm('Delete uploaded attendance sheet? This cannot be undone.')) return;
+            try {
+              await apiRequest(`/api/mentees/${profile._id}/delete-attendance`, { method: 'DELETE' });
+              showAlert('Attendance sheet deleted', 'success');
+              const updated = await apiRequest('/api/mentees/my-profile');
+              currentMenteeProfile = updated.data;
+              displayProfile(currentMenteeProfile);
+            } catch (err) {
+              showAlert('Failed to delete attendance sheet', 'danger');
+            }
+          };
+          attendancePreview.appendChild(delBtn);
+        }
+      }
+    }
+
+    document.getElementById('uploadMarksheetBtn').addEventListener('click', async () => {
+      const fileInput = document.getElementById('marksheetFile');
+      if (!fileInput.files || fileInput.files.length === 0) {
+        showAlert('Please choose a marksheet file to upload', 'warning');
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append('marksheet', fileInput.files[0]);
+      const gpaVal = document.getElementById('marksheetGpa').value;
+      if (gpaVal) {
+        const gpaNum = parseFloat(gpaVal);
+        if (isNaN(gpaNum) || gpaNum < 0 || gpaNum > 10) {
+          showAlert('Please enter a valid GPA between 0.0 and 10.0', 'warning');
+          return;
+        }
+      }
+
+      try {
+        showLoading(document.getElementById('marksheetPreview'));
+        const res = await apiRequest(`/api/mentees/${currentMenteeProfile._id}/upload-marksheet`, {
+          method: 'POST',
+          body: formData
+        });
+       
+        currentMenteeProfile = res.data;
+        if (gpaVal) {
+          try {
+            await apiRequest(`/api/mentees/${currentMenteeProfile._id}`, {
+              method: 'PUT',
+              body: JSON.stringify({ gpa: parseFloat(gpaVal) })
+            });
+   
+            const refreshed = await apiRequest('/api/mentees/my-profile');
+            currentMenteeProfile = refreshed.data;
+          } catch (e) {
+            console.warn('GPA update after upload failed', e);
+            showAlert('Uploaded marksheet but failed to save GPA. Try again.', 'warning');
+          }
+        }
+
+        displayProfile(currentMenteeProfile);
+        showAlert('Marksheet uploaded successfully', 'success');
+        fileInput.value = '';
+        document.getElementById('marksheetGpa').value = '';
+   
+        try { await loadDashboard(); } catch (e) { /* ignore */ }
+      } catch (err) {
+        console.error('Upload marksheet failed', err);
+        showAlert('Failed to upload marksheet', 'danger');
+      }
+    });
+
+    document.getElementById('uploadAttendanceBtn').addEventListener('click', async () => {
+      const fileInput = document.getElementById('attendanceFile');
+      if (!fileInput.files || fileInput.files.length === 0) {
+        showAlert('Please choose an attendance file to upload', 'warning');
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append('attendance', fileInput.files[0]);
+      const attVal = document.getElementById('attendancePercent').value;
+      if (attVal) {
+        const attNum = parseFloat(attVal);
+        if (isNaN(attNum) || attNum < 0 || attNum > 100) {
+          showAlert('Please enter a valid attendance percentage between 0 and 100', 'warning');
+          return;
+        }
+      }
+
+      try {
+        showLoading(document.getElementById('attendancePreview'));
+        const res = await apiRequest(`/api/mentees/${currentMenteeProfile._id}/upload-attendance`, {
+          method: 'POST',
+          body: formData
+        });
+        currentMenteeProfile = res.data;
+        if (attVal) {
+          try {
+            await apiRequest(`/api/mentees/${currentMenteeProfile._id}`, {
+              method: 'PUT',
+              body: JSON.stringify({ attendance: parseFloat(attVal) })
+            });
+            const refreshed = await apiRequest('/api/mentees/my-profile');
+            currentMenteeProfile = refreshed.data;
+          } catch (e) {
+            console.warn('Attendance update after upload failed', e);
+            showAlert('Uploaded attendance but failed to save attendance value.', 'warning');
+          }
+        }
+
+        displayProfile(currentMenteeProfile);
+        showAlert('Attendance sheet uploaded successfully', 'success');
+        fileInput.value = '';
+        document.getElementById('attendancePercent').value = '';
+        try { await loadDashboard(); } catch (e) { /* ignore */ }
+      } catch (err) {
+        console.error('Upload attendance failed', err);
+        showAlert('Failed to upload attendance', 'danger');
+      }
+    });
+
+    function displayMentorInfo(mentor) {
+      const container = document.getElementById('mentorInfo');
+      
+      if (!mentor) {
+        container.innerHTML = '<p class="text-secondary">No mentor assigned yet</p>';
+        return;
+      }
+
+      container.innerHTML = `
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <h4 class="mb-2">${mentor.name}</h4>
+            <p class="mb-2">
+              <strong>Email:</strong> ${mentor.email}<br>
+              ${mentor.phone ? `<strong>Phone:</strong> ${mentor.phone}<br>` : ''}
+              ${mentor.department ? `<strong>Department:</strong> ${mentor.department}` : ''}
+            </p>
+          </div>
+          <div>
+            <button class="btn-primary-custom" onclick="sendMessage('${mentor._id}')">
+              Send Message
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function displayGoals(goals) {
+      const container = document.getElementById('goalsContainer');
+      
+      if (goals.length === 0) {
+        container.innerHTML = '<p class="text-secondary">No goals set yet. Add your first goal!</p>';
+        return;
+      }
+
+      container.innerHTML = goals.map(goal => `
+        <div class="card-custom mb-3">
+          <div class="d-flex justify-content-between align-items-start">
+            <div class="flex-grow-1">
+              <h4 class="mb-2">${goal.title}</h4>
+              ${goal.description ? `<p class="text-secondary mb-2">${goal.description}</p>` : ''}
+              <p class="mb-0">
+                <span class="badge-custom ${
+                  goal.status === 'completed' ? 'badge-success' : 
+                  goal.status === 'in-progress' ? 'badge-warning' : 'badge-primary'
+                }">
+                  ${goal.status}
+                </span>
+                <small class="text-secondary ms-2">Added ${formatDate(goal.createdAt)}</small>
+              </p>
+            </div>
+            <div>
+              <select class="form-select-custom" onchange="updateGoalStatus('${goal._id}', this.value)">
+                <option value="pending" ${goal.status === 'pending' ? 'selected' : ''}>Pending</option>
+                <option value="in-progress" ${goal.status === 'in-progress' ? 'selected' : ''}>In Progress</option>
+                <option value="completed" ${goal.status === 'completed' ? 'selected' : ''}>Completed</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function displayRecentMeetings(meetings) {
+      const container = document.getElementById('recentMeetings');
+      
+      if (meetings.length === 0) {
+        container.innerHTML = '<p class="text-secondary">No meetings scheduled</p>';
+        return;
+      }
+
+      container.innerHTML = meetings.map(meeting => `
+        <div class="card-custom mb-3">
+          <div>
+            <h4 class="mb-2">${meeting.title}</h4>
+            <p class="text-secondary mb-2">${meeting.topic}</p>
+            <p class="mb-0">
+              <strong>With:</strong> ${meeting.mentor.name}<br>
+              <strong>Date:</strong> ${formatDateTime(meeting.scheduledDate)}<br>
+              <strong>Location:</strong> ${meeting.location}<br>
+              <strong>Status:</strong> 
+              <span class="badge-custom ${
+                meeting.status === 'completed' ? 'badge-success' : 
+                meeting.status === 'scheduled' ? 'badge-primary' : 'badge-danger'
+              }">
+                ${meeting.status}
+              </span>
+            </p>
+            ${meeting.feedback ? `
+              <div class="mt-3 p-3" style="background-color: var(--light-color); border-radius: 8px;">
+                <strong>Feedback:</strong>
+                <p class="mb-0 mt-1">${meeting.feedback}</p>
+              </div>
+            ` : ''}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function showAddGoalModal() {
+      document.getElementById('goalModal').classList.remove('hidden');
+    }
+
+    function closeGoalModal(event) {
+      if (!event || event.target.classList.contains('modal-overlay')) {
+        document.getElementById('goalModal').classList.add('hidden');
+        document.getElementById('goalForm').reset();
+      }
+    }
+
+    document.getElementById('goalForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      
+      const goalData = {
+        title: document.getElementById('goalTitle').value,
+        description: document.getElementById('goalDescription').value,
+        status: 'pending'
+      };
+
+      try {
+        await apiRequest(`/api/mentees/${currentMenteeProfile._id}/goals`, {
+          method: 'POST',
+          body: JSON.stringify(goalData)
+        });
+
+        showAlert('Goal added successfully', 'success');
+        closeGoalModal();
+        loadDashboard();
+      } catch (error) {
+        showAlert('Failed to add goal', 'danger');
+      }
+    });
+
+    async function updateGoalStatus(goalId, newStatus) {
+      try {
+        await apiRequest(`/api/mentees/${currentMenteeProfile._id}/goals/${goalId}`, {
+          method: 'PUT',
+          body: JSON.stringify({ status: newStatus })
+        });
+
+        showAlert('Goal status updated', 'success');
+        loadDashboard();
+      } catch (error) {
+        showAlert('Failed to update goal status', 'danger');
+      }
+    }
+
+    function sendMessage(userId) {
+      window.location.href = `/pages/messages.html?user=${userId}`;
+    }
+
+    loadDashboard();
+  </script>
+</body>
+</html>

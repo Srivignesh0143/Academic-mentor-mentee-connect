@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mentor Dashboard - Mentor-Mentee System</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <nav class="navbar-custom">
+    <div class="container-custom">
+      <div class="d-flex justify-content-between align-items-center w-100">
+        <a href="#" class="navbar-brand-custom">Mentor Portal</a>
+        <div class="d-flex gap-3 align-items-center">
+          <span id="userName" class="text-secondary"></span>
+          <a href="/pages/messages.html" class="nav-link-custom">Messages</a>
+          <a href="/pages/meetings.html" class="nav-link-custom">Meetings</a>
+          <button onclick="logout()" class="btn btn-sm btn-danger">Logout</button>
+        </div>
+      </div>
+    </div>
+  </nav>
+  <div class="container-custom" style="padding-top: 40px; padding-bottom: 40px;">
+
+    <div class="dashboard-header">
+      <h1>Welcome, <span id="mentorName"></span></h1>
+      <p>Manage your mentees and track their progress</p>
+    </div>
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-icon primary">👥</div>
+        <div class="stat-value" id="totalMentees">0</div>
+        <div class="stat-label">Total Mentees</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon success">📅</div>
+        <div class="stat-value" id="upcomingMeetings">0</div>
+        <div class="stat-label">Upcoming Meetings</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon warning">💬</div>
+        <div class="stat-value" id="unreadMessages">0</div>
+        <div class="stat-label">Unread Messages</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon info">✅</div>
+        <div class="stat-value" id="completedMeetings">0</div>
+        <div class="stat-label">Completed Meetings</div>
+      </div>
+    </div>
+    <div class="card-custom">
+      <div class="d-flex justify-content-between align-items-center mb-4">
+          <h2 class="mb-0">My Mentees</h2>
+          <button class="btn-primary-custom" onclick="window.location.href='/pages/meetings.html'">
+            Schedule Meeting
+          </button>
+      <div class="table-container">
+        <table class="table-custom">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Student ID</th>
+              <th>Major</th>
+              <th>GPA</th>
+              <th>Attendance</th>
+              <th>Files</th>
+              <th>Review</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="menteesTableBody">
+            <tr>
+              <td colspan="8" class="text-center">
+                <div class="spinner"></div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card-custom">
+      <h2 class="mb-4">Recent Meetings</h2>
+      <div id="recentMeetings">
+        <div class="spinner"></div>
+      </div>
+    </div>
+  </div>
+  <div id="menteeModal" class="modal-overlay hidden" onclick="closeModal(event)">
+    <div class="modal-content" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <h2>Mentee Details</h2>
+      </div>
+      <div id="menteeDetails"></div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/auth.js"></script>
+  <script>
+    if (!protectPage() || !checkRoleAccess(['mentor'])) {
+      throw new Error('Access denied');
+    }
+
+    const user = getCurrentUser();
+    document.getElementById('userName').textContent = user.name;
+    document.getElementById('mentorName').textContent = user.name;
+    async function loadDashboard() {
+      try {
+        const menteesData = await apiRequest('/api/mentors/my-mentees');
+        displayMentees(menteesData.data);
+        document.getElementById('totalMentees').textContent = menteesData.count;
+
+        const meetingsData = await apiRequest('/api/meetings');
+        const upcoming = meetingsData.data.filter(m => 
+          new Date(m.scheduledDate) > new Date() && m.status === 'scheduled'
+        );
+        const completed = meetingsData.data.filter(m => m.status === 'completed');
+        
+        document.getElementById('upcomingMeetings').textContent = upcoming.length;
+        document.getElementById('completedMeetings').textContent = completed.length;
+        displayRecentMeetings(meetingsData.data.slice(0, 5));
+        const messagesData = await apiRequest('/api/messages');
+        const unread = messagesData.data.reduce((sum, conv) => sum + conv.unreadCount, 0);
+        document.getElementById('unreadMessages').textContent = unread;
+      } catch (error) {
+        console.error('Error loading dashboard:', error);
+        showAlert('Failed to load dashboard data', 'danger');
+      }
+    }
+
+    function displayMentees(mentees) {
+      const tbody = document.getElementById('menteesTableBody');
+      
+      if (mentees.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="8" class="text-center">No mentees assigned yet</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = mentees.map(mentee => {
+          const gpaNum = typeof mentee.gpa === 'number' ? mentee.gpa : parseFloat(mentee.gpa) || 0;
+          const attendanceNum = typeof mentee.attendance === 'number' ? mentee.attendance : parseFloat(mentee.attendance) || 0;
+
+          const marksheetBtn = mentee.marksheetImage ? `<a class="btn btn-sm btn-outline-primary" href="${mentee.marksheetImage}" target="_blank">Marksheet</a>` : '';
+          const attendanceBtn = mentee.attendanceImage ? `<a class="btn btn-sm btn-outline-primary ms-1" href="${mentee.attendanceImage}" target="_blank">Attendance</a>` : '';
+
+          const marksheetStatus = mentee.marksheetReviewed ? '<span class="badge-custom badge-success">Marksheet Reviewed</span>' : '<span class="badge-custom badge-warning">Marksheet Pending</span>';
+          const attendanceStatus = mentee.attendanceReviewed ? '<span class="badge-custom badge-success">Attendance Reviewed</span>' : '<span class="badge-custom badge-warning">Attendance Pending</span>';
+
+          const reviewActions = `
+            <div style="display:flex;gap:6px;flex-direction:column;">
+              <div>${marksheetStatus}</div>
+              <div>${attendanceStatus}</div>
+              <div>
+                ${mentee.marksheetImage && !mentee.marksheetReviewed ? `<button class="btn btn-sm btn-primary mt-1" onclick="markMarksheetReviewed('${mentee._id}')">Mark Marksheet Reviewed</button>` : ''}
+                ${mentee.attendanceImage && !mentee.attendanceReviewed ? `<button class="btn btn-sm btn-primary mt-1" onclick="markAttendanceReviewed('${mentee._id}')">Mark Attendance Reviewed</button>` : ''}
+              </div>
+            </div>
+          `;
+
+          return `
+          <tr>
+            <td><strong>${mentee.user?.name || 'Unknown'}</strong></td>
+            <td>${mentee.studentId || 'N/A'}</td>
+            <td>${mentee.major || 'N/A'}</td>
+            <td>
+              <span class="badge-custom ${gpaNum >= 3.5 ? 'badge-success' : gpaNum >= 2.5 ? 'badge-warning' : 'badge-danger'}">
+                ${gpaNum.toFixed(2)}
+              </span>
+            </td>
+            <td>
+              <div class="progress-bar-container">
+                <div class="progress-bar-fill" style="width: ${attendanceNum}%"></div>
+              </div>
+              <small class="text-secondary">${attendanceNum}%</small>
+            </td>
+            <td>
+              ${marksheetBtn}${attendanceBtn}
+            </td>
+            <td>
+              ${reviewActions}
+            </td>
+            <td>
+              <button class="btn btn-sm btn-primary-custom" onclick="viewMenteeDetails('${mentee._id}')">
+                View Details
+              </button>
+              <button class="btn btn-sm btn-success" onclick="sendMessage('${mentee.user?._id}')">
+                Message
+              </button>
+            </td>
+          </tr>
+        `;
+        }).join('');
+    }
+
+      async function markMarksheetReviewed(menteeId) {
+        try {
+          await apiRequest(`/api/mentees/${menteeId}/review-marksheet`, { method: 'PUT' });
+          showAlert('Marked marksheet as reviewed', 'success');
+          loadDashboard();
+        } catch (err) {
+          showAlert('Failed to mark marksheet reviewed', 'danger');
+        }
+      }
+
+      async function markAttendanceReviewed(menteeId) {
+        try {
+          await apiRequest(`/api/mentees/${menteeId}/review-attendance`, { method: 'PUT' });
+          showAlert('Marked attendance as reviewed', 'success');
+          loadDashboard();
+        } catch (err) {
+          showAlert('Failed to mark attendance reviewed', 'danger');
+        }
+      }
+
+    function displayRecentMeetings(meetings) {
+      const container = document.getElementById('recentMeetings');
+      
+      if (meetings.length === 0) {
+        container.innerHTML = '<p class="text-secondary">No meetings scheduled</p>';
+        return;
+      }
+
+      container.innerHTML = meetings.map(meeting => `
+        <div class="card-custom mb-3">
+          <div class="d-flex justify-content-between align-items-start">
+            <div>
+              <h4 class="mb-2">${meeting.title}</h4>
+              <p class="text-secondary mb-2">${meeting.topic}</p>
+              <p class="mb-0">
+                <strong>With:</strong> ${Array.isArray(meeting.mentee) ? meeting.mentee.map(m => m.name).join(', ') : (meeting.mentee ? meeting.mentee.name : '')}<br>
+                <strong>Date:</strong> ${formatDateTime(meeting.scheduledDate)}<br>
+                <strong>Status:</strong> 
+                <span class="badge-custom ${
+                  meeting.status === 'completed' ? 'badge-success' : 
+                  meeting.status === 'scheduled' ? 'badge-primary' : 'badge-danger'
+                }">
+                  ${meeting.status}
+                </span>
+              </p>
+            </div>
+            <div>
+              ${meeting.status === 'scheduled' ? `
+                <button class="btn btn-sm btn-success" onclick="completeMeeting('${meeting._id}')">
+                  Mark Complete
+                </button>
+              ` : ''}
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function viewMenteeDetails(menteeId) {
+      try {
+        const data = await apiRequest(`/api/mentees/${menteeId}`);
+        const mentee = data.data;
+        
+        const detailsHtml = `
+          <div class="mb-3">
+            <h4>${mentee.user.name}</h4>
+            <p class="text-secondary">${mentee.user.email}</p>
+          </div>
+          <div class="mb-3">
+            <strong>Student ID:</strong> ${mentee.studentId}<br>
+            <strong>Major:</strong> ${mentee.major || 'N/A'}<br>
+            <strong>Academic Year:</strong> ${mentee.academicYear || 'N/A'}<br>
+            <strong>GPA:</strong> ${mentee.gpa.toFixed(2)}<br>
+            <strong>Attendance:</strong> ${mentee.attendance}%<br>
+              <strong>Department:</strong> ${mentee.user.department || 'N/A'}<br>
+              <strong>Marksheet:</strong> ${mentee.marksheetImage ? `<a href="${mentee.marksheetImage}" target="_blank">View Marksheet</a>` : 'N/A'}<br>
+              <strong>Attendance Sheet:</strong> ${mentee.attendanceImage ? `<a href="${mentee.attendanceImage}" target="_blank">View Attendance</a>` : 'N/A'}
+          </div>
+          ${mentee.goals && mentee.goals.length > 0 ? `
+            <div class="mb-3">
+              <strong>Goals:</strong>
+              <ul class="mt-2">
+                ${mentee.goals.map(goal => `
+                  <li>
+                    ${goal.title} 
+                    <span class="badge-custom ${
+                      goal.status === 'completed' ? 'badge-success' : 
+                      goal.status === 'in-progress' ? 'badge-warning' : 'badge-primary'
+                    }">
+                      ${goal.status}
+                    </span>
+                  </li>
+                `).join('')}
+              </ul>
+            </div>
+          ` : ''}
+          ${mentee.notes ? `
+            <div class="mb-3">
+              <strong>Notes:</strong>
+              <p>${mentee.notes}</p>
+            </div>
+          ` : ''}
+        `;
+        
+        document.getElementById('menteeDetails').innerHTML = detailsHtml;
+        document.getElementById('menteeModal').classList.remove('hidden');
+      } catch (error) {
+        showAlert('Failed to load mentee details', 'danger');
+      }
+    }
+
+    function closeModal(event) {
+      if (!event || event.target.classList.contains('modal-overlay')) {
+        document.getElementById('menteeModal').classList.add('hidden');
+      }
+    }
+
+    function sendMessage(userId) {
+      window.location.href = `/pages/messages.html?user=${userId}`;
+    }
+
+    async function completeMeeting(meetingId) {
+      const feedback = prompt('Enter meeting feedback (optional):');
+      
+      try {
+        await apiRequest(`/api/meetings/${meetingId}`, {
+          method: 'PUT',
+          body: JSON.stringify({ 
+            status: 'completed',
+            feedback: feedback || ''
+          })
+        });
+        
+        showAlert('Meeting marked as completed', 'success');
+        loadDashboard();
+      } catch (error) {
+        showAlert('Failed to update meeting', 'danger');
+      }
+    }
+    loadDashboard();
+
+    setInterval(() => {
+      try { loadDashboard(); } catch (e) { console.warn('Auto refresh failed', e); }
+    }, 15000);
+  </script>
+</body>
+</html>

@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard - Mentor-Mentee System</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+
+  <nav class="navbar-custom">
+    <div class="container-custom">
+      <div class="d-flex justify-content-between align-items-center w-100">
+        <a href="#" class="navbar-brand-custom">Admin Portal</a>
+        <div class="d-flex gap-3 align-items-center">
+          <span id="userName" class="text-secondary"></span>
+          <button onclick="logout()" class="btn btn-sm btn-danger">Logout</button>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+
+  <div class="container-custom" style="padding-top: 40px; padding-bottom: 40px;">
+
+    <div class="dashboard-header">
+      <h1>Admin Dashboard</h1>
+      <p>Manage users, mentors, mentees, and view system analytics</p>
+    </div>
+
+
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-icon primary">👨‍🏫</div>
+        <div class="stat-value" id="totalMentors">0</div>
+        <div class="stat-label">Total Mentors</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon success">👨‍🎓</div>
+        <div class="stat-value" id="totalMentees">0</div>
+        <div class="stat-label">Total Mentees</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon warning">📅</div>
+        <div class="stat-value" id="totalMeetings">0</div>
+        <div class="stat-label">Total Meetings</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon info">💬</div>
+        <div class="stat-value" id="totalMessages">0</div>
+        <div class="stat-label">Total Messages</div>
+      </div>
+    </div>
+
+
+    <div class="card-custom">
+      <div class="d-flex gap-3 mb-4">
+        <button class="btn btn-sm btn-primary-custom" onclick="showTab('users')">All Users</button>
+        <button class="btn btn-sm btn-secondary" onclick="showTab('mentors')">Mentors</button>
+        <button class="btn btn-sm btn-secondary" onclick="showTab('mentees')">Mentees</button>
+        <button class="btn btn-sm btn-secondary" onclick="showTab('assign')">Assign Mentors</button>
+      </div>
+
+      <div id="usersTab" class="tab-content">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h3>All Users</h3>
+        </div>
+        <div class="table-container">
+          <table class="table-custom">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Role</th>
+                <th>Department</th>
+                <th>Joined</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="usersTableBody">
+              <tr>
+                <td colspan="6" class="text-center">
+                  <div class="spinner"></div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div id="mentorsTab" class="tab-content hidden">
+        <h3 class="mb-3">Mentors</h3>
+        <div class="table-container">
+          <table class="table-custom">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Department</th>
+                <th>Phone</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="mentorsTableBody">
+              <tr>
+                <td colspan="5" class="text-center">
+                  <div class="spinner"></div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="menteesTab" class="tab-content hidden">
+        <h3 class="mb-3">Mentees</h3>
+        <div class="table-container">
+          <table class="table-custom">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Student ID</th>
+                <th>Major</th>
+                <th>Mentor</th>
+                <th>GPA</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="menteesTableBody">
+              <tr>
+                <td colspan="6" class="text-center">
+                  <div class="spinner"></div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div id="assignTab" class="tab-content hidden">
+        <h3 class="mb-3">Assign Mentor to Mentee</h3>
+        <div style="max-width: 600px;">
+          <form id="assignForm">
+            <div class="form-group">
+              <label class="form-label" for="selectMentee">Select Mentee</label>
+              <select class="form-select-custom" id="selectMentee" required>
+                <option value="">Choose a mentee...</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="selectMentor">Select Mentor</label>
+              <select class="form-select-custom" id="selectMentor" required>
+                <option value="">Choose a mentor...</option>
+              </select>
+            </div>
+            <button type="submit" class="btn-primary-custom">Assign Mentor</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="editUserModal" class="modal-overlay hidden" onclick="closeEditModal(event)">
+    <div class="modal-content" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <h2>Edit User</h2>
+      </div>
+      <form id="editUserForm">
+        <input type="hidden" id="editUserId">
+        <div class="form-group">
+          <label class="form-label" for="editName">Name</label>
+          <input type="text" class="form-control-custom" id="editName" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="editEmail">Email</label>
+          <input type="email" class="form-control-custom" id="editEmail" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="editPhone">Phone</label>
+          <input type="tel" class="form-control-custom" id="editPhone">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="editDepartment">Department</label>
+          <input type="text" class="form-control-custom" id="editDepartment">
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeEditModal()">Cancel</button>
+          <button type="submit" class="btn-primary-custom">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/js/auth.js"></script>
+  <script>
+    if (!protectPage() || !checkRoleAccess(['admin'])) {
+      throw new Error('Access denied');
+    }
+
+    const user = getCurrentUser();
+    document.getElementById('userName').textContent = user.name;
+
+    let allUsers = [];
+    let allMentors = [];
+    let allMentees = [];
+
+
+    async function loadDashboard() {
+      try {
+
+        const statsData = await apiRequest('/api/admin/stats');
+        document.getElementById('totalMentors').textContent = statsData.data.totalMentors;
+        document.getElementById('totalMentees').textContent = statsData.data.totalMentees;
+        document.getElementById('totalMeetings').textContent = statsData.data.totalMeetings;
+        document.getElementById('totalMessages').textContent = statsData.data.totalMessages;
+
+        const usersData = await apiRequest('/api/admin/users');
+        allUsers = usersData.data;
+        displayUsers(allUsers);
+
+        const mentorsData = await apiRequest('/api/mentors');
+        allMentors = mentorsData.data;
+        displayMentors(allMentors);
+
+        const menteesData = await apiRequest('/api/mentees');
+        allMentees = menteesData.data;
+        displayMentees(allMentees);
+
+ 
+        populateAssignForm();
+      } catch (error) {
+        console.error('Error loading dashboard:', error);
+        showAlert('Failed to load dashboard data', 'danger');
+      }
+    }
+
+    function displayUsers(users) {
+      const tbody = document.getElementById('usersTableBody');
+      
+      if (users.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="text-center">No users found</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = users.map(user => `
+        <tr>
+          <td><strong>${user.name}</strong></td>
+          <td>${user.email}</td>
+          <td>
+            <span class="badge-custom ${
+              user.role === 'admin' ? 'badge-danger' : 
+              user.role === 'mentor' ? 'badge-primary' : 'badge-success'
+            }">
+              ${user.role}
+            </span>
+          </td>
+          <td>${user.department || 'N/A'}</td>
+          <td>${formatDate(user.createdAt)}</td>
+          <td>
+            <button class="btn btn-sm btn-primary-custom" onclick="editUser('${user._id}')">
+              Edit
+            </button>
+            <button class="btn btn-sm btn-danger" onclick="deleteUser('${user._id}', '${user.name}')">
+              Delete
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function displayMentors(mentors) {
+      const tbody = document.getElementById('mentorsTableBody');
+      
+      if (mentors.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="text-center">No mentors found</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = mentors.map(mentor => `
+        <tr>
+          <td><strong>${mentor.name}</strong></td>
+          <td>${mentor.email}</td>
+          <td>${mentor.department || 'N/A'}</td>
+          <td>${mentor.phone || 'N/A'}</td>
+          <td>
+            <button class="btn btn-sm btn-primary-custom" onclick="editUser('${mentor._id}')">
+              Edit
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function displayMentees(mentees) {
+      const tbody = document.getElementById('menteesTableBody');
+      
+      if (mentees.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="text-center">No mentees found</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = mentees.map(mentee => `
+        <tr>
+          <td><strong>${mentee.user.name}</strong></td>
+          <td>${mentee.studentId}</td>
+          <td>${mentee.major || 'N/A'}</td>
+          <td>${mentee.mentor ? mentee.mentor.name : '<span class="text-danger">Not Assigned</span>'}</td>
+          <td>
+            <span class="badge-custom ${mentee.gpa >= 3.5 ? 'badge-success' : mentee.gpa >= 2.5 ? 'badge-warning' : 'badge-danger'}">
+              ${mentee.gpa.toFixed(2)}
+            </span>
+          </td>
+          <td>
+            <button class="btn btn-sm btn-primary-custom" onclick="editUser('${mentee.user._id}')">
+              Edit
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function populateAssignForm() {
+      const menteeSelect = document.getElementById('selectMentee');
+      const mentorSelect = document.getElementById('selectMentor');
+
+      menteeSelect.innerHTML = '<option value="">Choose a mentee...</option>' +
+        allMentees.map(mentee => 
+          `<option value="${mentee._id}">${mentee.user.name} (${mentee.studentId})</option>`
+        ).join('');
+
+      mentorSelect.innerHTML = '<option value="">Choose a mentor...</option>' +
+        allMentors.map(mentor => 
+          `<option value="${mentor._id}">${mentor.name} (${mentor.department || 'N/A'})</option>`
+        ).join('');
+    }
+
+    function showTab(tabName) {
+
+      document.querySelectorAll('.card-custom .btn').forEach(btn => {
+        btn.classList.remove('btn-primary-custom');
+        btn.classList.add('btn-secondary');
+      });
+      event.target.classList.remove('btn-secondary');
+      event.target.classList.add('btn-primary-custom');
+
+      document.querySelectorAll('.tab-content').forEach(tab => {
+        tab.classList.add('hidden');
+      });
+
+
+      document.getElementById(tabName + 'Tab').classList.remove('hidden');
+    }
+
+    async function editUser(userId) {
+      const user = allUsers.find(u => u._id === userId);
+      if (!user) return;
+
+      document.getElementById('editUserId').value = user._id;
+      document.getElementById('editName').value = user.name;
+      document.getElementById('editEmail').value = user.email;
+      document.getElementById('editPhone').value = user.phone || '';
+      document.getElementById('editDepartment').value = user.department || '';
+
+      document.getElementById('editUserModal').classList.remove('hidden');
+    }
+
+    function closeEditModal(event) {
+      if (!event || event.target.classList.contains('modal-overlay')) {
+        document.getElementById('editUserModal').classList.add('hidden');
+        document.getElementById('editUserForm').reset();
+      }
+    }
+
+    document.getElementById('editUserForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      
+      const userId = document.getElementById('editUserId').value;
+      const userData = {
+        name: document.getElementById('editName').value,
+        email: document.getElementById('editEmail').value,
+        phone: document.getElementById('editPhone').value,
+        department: document.getElementById('editDepartment').value
+      };
+
+      try {
+        await apiRequest(`/api/admin/users/${userId}`, {
+          method: 'PUT',
+          body: JSON.stringify(userData)
+        });
+
+        showAlert('User updated successfully', 'success');
+        closeEditModal();
+        loadDashboard();
+      } catch (error) {
+        showAlert('Failed to update user', 'danger');
+      }
+    });
+
+    async function deleteUser(userId, userName) {
+      if (!confirm(`Are you sure you want to delete user "${userName}"? This action cannot be undone.`)) {
+        return;
+      }
+
+      try {
+        await apiRequest(`/api/admin/users/${userId}`, {
+          method: 'DELETE'
+        });
+
+        showAlert('User deleted successfully', 'success');
+        loadDashboard();
+      } catch (error) {
+        showAlert('Failed to delete user', 'danger');
+      }
+    }
+
+    document.getElementById('assignForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      
+      const menteeId = document.getElementById('selectMentee').value;
+      const mentorId = document.getElementById('selectMentor').value;
+
+      try {
+        await apiRequest('/api/admin/assign-mentor', {
+          method: 'POST',
+          body: JSON.stringify({ menteeId, mentorId })
+        });
+
+        showAlert('Mentor assigned successfully', 'success');
+        document.getElementById('assignForm').reset();
+        loadDashboard();
+      } catch (error) {
+        showAlert('Failed to assign mentor', 'danger');
+      }
+    });
+
+    loadDashboard();
+  </script>
+</body>
+</html>

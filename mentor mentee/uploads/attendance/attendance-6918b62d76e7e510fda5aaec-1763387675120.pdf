@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="">
+  <meta name="author" content="">
+  <title>Central Vigilance Commission</title>
+  <link rel="stylesheet" href="../cvc/assets/css/jquery-ui.css" type="text/css">
+  <link rel="stylesheet" href="../cvc/assets/css/style.css" type="text/css">
+  <link rel="stylesheet" href="../cvc/assets/css/lobibox.css" type="text/css">
+  <!-- HTML5 Shim and Respond.js IE8 support of HTML5 elements and media queries -->
+  <!-- WARNING: Respond.js doesn't work if you view the page via file:// -->
+  <!--[if lt IE 9]>
+  <script src="/assets/js/html5.js"></script>
+  <script src="/assets/js/respond.min.js"></script>
+  <![endif]-->
+  <!-- jQuery -->
+  <script type="text/javascript" src="../assets/js/jquery.min.js"></script>
+  <script type="text/javascript" src="../assets/js/jQuery.XDomainRequest.js"></script>
+  <script type="text/javascript" src="../assets/js/lobibox.js"></script>
+  <script type="text/javascript" src="../assets/js/notifications.js"></script>
+  <script type="text/javascript" src="../assets/js/async.js"></script>
+  <script type="text/javascript" src="../assets/js/handlebars-v4.0.5.js"></script>
+  <script src="../assets/js/typing.js" type="text/javascript" ></script>
+  <script src="../assets/js/countup.js" type="text/javascript" ></script>
+  <script src="../assets/js/md5.js" type="text/javascript" ></script>
+
+  <script type="text/javascript">
+  var debug_mode = false;
+  var cvc_data = {};
+  var cvc_services = {};
+  </script>
+  <script src="../cvc/assets/js/services.js" type="text/javascript"  ></script>
+  <script  src="../cvc/assets/js/cvc-render-services.js" type="text/javascript"></script>
+
+</head>
+<body>
+  <!-- Page Header -->
+  <header class="header">
+    <div class="container">
+      <div class="header-content"><div class="emblem"><a href="/"><img src="assets/images/mygov-logo.png" alt="mygov logo" title="MYGOV"></a></div>
+        <div class="site-name"> <span>केन्द्रीय सतर्कता आयोग <strong>CENTRAL VIGILANCE COMMISSION</strong> </span>
+          
+<!-- <h2> सत्यनिष्ठा की संस्कृति से राष्ट्र की समृद्धि  <br>  Culture of Integrity for Nation’s Prosperity</h2> -->
+<h2> सतर्कता:  हमारी साझा जिम्मेदारी <br>  Vigilance: Our Shared Responsibility</h2>
+        </div>
+        <div class="logo"><a href="/"><img src="assets/images/vigilance-icon.png" alt="" title=""></a></div>
+      </div>
+    </div>
+  </header>
+    <!-- Page Header End-->
+    <!-- Footer -->
+    <div name="pledge-stats" class="visilance-count">
+      <div class="container">
+        <div class="col-3">
+          <div class="count-type"> <i class="indivisual"></i><div id="individual-pledges-count" class="count"></div> <span>नागरिक | Citizen    </span> </div>
+        </div>
+        <div class="col-3">
+          <div class="count-type"> <i class="company"></i> <div id = "org-pledges-count" class="count"></div> <span>संगठन | Organization</span> </div>
+        </div>
+      </div>
+    </div>
+    <footer class="footer">
+      <div class="container"> 
+        <div class="footer-text"><a href="https://www.nic.in/" class="fleft" target="_blank"><img src="assets/images/nic-logo.png" alt=""></a> &copy; Content owned, updated and maintained by the Central Vigilance Commission. This website belongs to <a href="https://www.mygov.in/" title="MyGov (External link will open in new window)">MyGov</a>, <a href="https://www.meity.gov.in/" title="Ministry of Electronics &amp; Information Technology (External link will open in new window)">Ministry of Electronics &amp; Information Technology</a>, <a href="https://www.india.gov.in/" title="Government of India. (External link will open in new window)">Government of India</a>.
+          Platform is designed, developed and hosted by <a href="https://www.nic.in" title="NIC Logo (External link will open in new window)">National Informatics Centre.</a></div>
+        </div>
+      </footer>
+      <!-- Footer End -->
+      <script src="../assets/js/jquery-ui.js" type="text/javascript" ></script>
+      <script src="../assets/js/font-size.js" ></script>
+      <script src="../assets/js/swithcer.js" ></script>
+      <!-- <script src="/assets/js/custom.js" type="text/javascript" ></script> -->
+      <script type="text/javascript">
+     
+      //var api_url = 'http://api.pledge.gov.in/'+'pledge/public/' +'api/v2/';
+      //api_url = 'https://pledgeapi.cvc.nic.in/' +'api/v2/';
+     var api_url = 'https://pledgeapi.mygov.in/' + 'api/v2/cvc/';
+      (function(){
+        // hold data here
+        var base_path = '../cvc/templates/';
+        var step_mapper = [
+          {'url':'landing.html'},
+          {'url': 'citizen.html'},
+          {'url': 'citizen-language.html'},
+          {'url': 'citizen-pledge.html'},
+          {'url': 'citizen-pledge-certificate.html'},
+          {'url': 'email-pledge-certificate.html'},
+          {'url': 'cvo-bulk-upload.html'},
+          {'url': 'org.html'},
+          {'url': 'email-bulk-pledge-certificate.html'},
+          {'url': 'analytics.html'},
+          {'url': 'citizen-pledge-source.html'}          
+        ];
+
+        var current_step = 0;
+
+        function renderSection(index){
+          var step = step_mapper[index];
+          var url = base_path+step['url'];
+
+          $.get( url, function( r_template ) {
+            var template =Handlebars.compile(r_template);
+            var html = template(cvc_data);
+            $('div.content').remove();
+            $(html).insertAfter($('header'));
+          });
+        }
+
+        // handler for section rendering
+        $(window).on('renderSection', function(e, data){
+          renderSection(data['step']);
+        });
+
+        // route controller here
+        $(function(){
+          var params = cvc_services['getAllUrlParams'].call();
+          // if(params['type'] && params['type'] == 'mass-pledge'){
+          //   $(window).trigger('renderSection', {'step':6});
+          // }else 
+          if(params['type'] && params['type'] == 'mass-pledge-certificate'){
+            $(window).trigger('renderSection', {'step':8});
+          }else{
+            $(window).trigger('renderSection', {'step':0});
+          }
+
+        });
+
+
+      })();
+      </script>
+      <!-- Update Browser Notice -->
+
+      <script type="text/javascript">
+      // showing stats here
+      $(function(){
+        cvc_services['getPledgeStats'].call(this, 'individual', function(err, results){
+          var numAnim = new CountUp('individual-pledges-count', 0,  results['individual'], 0);
+          numAnim.start();
+          $(window).scroll(function() {
+            if($(window).scrollTop() + $(window).height() > $(document).height() - 100) {
+              numAnim.reset();
+              numAnim.update(results['individual']);
+            }
+          });
+          // $('[name=individual-pledges-count]').html(results['individual']);
+        });
+
+        cvc_services['getPledgeStats'].call(this, 'organization', function(err, results){
+          var numAnim = new CountUp('org-pledges-count', 0,  results['organization'], 0);
+          numAnim.start();
+          $(window).scroll(function() {
+            if($(window).scrollTop() + $(window).height() > $(document).height() - 100) {
+              numAnim.update(results['organization']);
+            }
+          });
+
+        });
+      })
+      //adding click handler
+      $('.count-type').on('click', function(){
+        $(window).trigger('renderSection', {'step':9});
+      })
+      </script>
+      <!-- handling buld pledge here -->
+
+     <!-- Google tag (gtag.js) -->
+      <script async src="https://www.googletagmanager.com/gtag/js?id=G-Y9LGNJYHNQ"></script>
+      <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){dataLayer.push(arguments);}
+        gtag('js', new Date());
+
+        gtag('config', 'G-Y9LGNJYHNQ');
+      </script>
+
+      <script>
+      var $buoop = {vs:{i:10},api:4,reminder:0,text:"Your browser (%s) is out of date. It has known security flaws and may not display all features of this and other websites. Please <a href='/help.html'>click here</a> for instruction to run this website on your browser.", url: "/help.html"};
+      function $buo_f(){
+        var e = document.createElement("script");
+        e.src = "//browser-update.org/update.min.js";
+        document.body.appendChild(e);
+      };
+      try {document.addEventListener("DOMContentLoaded", $buo_f,false)}
+      catch(e){window.attachEvent("onload", $buo_f)}
+      </script>
+    </body>
+    </html>
